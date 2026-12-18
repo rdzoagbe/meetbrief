@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>MeetBrief</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--bg:#f4f6f9;--card:#fff;--ink:#16202c;--mute:#64707d;--line:#dde3ea;--pri:#1f3a5f;--acc:#2f7de1;--ok:#1d9a5b;--warn:#b7791f;--bad:#c0392b;--r:14px}
+  @media (prefers-color-scheme:dark){:root{--bg:#0f141a;--card:#18212b;--ink:#e8edf2;--mute:#93a0ad;--line:#2a3541;--pri:#9cc3ff;--acc:#5b9cf0}}
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+  header{position:sticky;top:0;z-index:5;background:var(--pri);color:#fff;padding:14px 16px;display:flex;align-items:center;gap:10px}
+  @media (prefers-color-scheme:dark){header{background:#1c2b3d}}
+  header h1{font-size:18px;margin:0;flex:1}
+  header button{background:transparent;border:0;color:#fff;font-size:15px;padding:6px 8px}
+  main{max-width:720px;margin:0 auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+  h2{font-size:17px;margin:0 0 10px}
+  label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+  input,select,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px}
+  textarea{min-height:110px;resize:vertical}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:12px;padding:12px 16px;font:600 15px system-ui,sans-serif;background:var(--acc);color:#fff;cursor:pointer}
+  .btn.sec{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+  .btn.bad{background:var(--bad)}
+  .btn.ok{background:var(--ok)}
+  .btn:disabled{opacity:.45}
+  .btn.block{width:100%}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .row>.btn{flex:1}
+  .muted{color:var(--mute);font-size:14px}
+  .item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+  .item:last-child{border-bottom:0}
+  .item b{display:block}
+  .pill{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+  .pill.done{color:var(--ok);border-color:var(--ok)}
+  .consent{border-left:4px solid var(--warn)}
+  .check{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:15px}
+  .check input{width:22px;height:22px;flex:none;margin-top:1px}
+  .check.done span{color:var(--mute);text-decoration:line-through}
+  .rec{display:flex;align-items:center;gap:8px;font-weight:600}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--mute)}
+  .dot.on{background:var(--bad);animation:p 1.2s infinite}
+  @keyframes p{50%{opacity:.3}}
+  #interim{color:var(--mute);font-style:italic;min-height:1.4em;font-size:14px}
+  .tabs{display:flex;gap:6px;margin-bottom:10px}
+  .tabs button{flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:600 14px system-ui,sans-serif}
+  .tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+  .md h1,.md h2,.md h3{margin:14px 0 6px;font-size:16px}
+  .md h1{font-size:18px}
+  .md ul,.md ol{padding-left:22px;margin:6px 0}
+  .md p{margin:6px 0}
+  .hidden{display:none!important}
+  .spin{width:18px;height:18px;border:3px solid #fff6;border-top-color:#fff;border-radius:50%;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20}
+</style>
+</head>
+<body>
+<header>
+  <button id="backBtn" class="hidden" aria-label="Back">&#8592;</button>
+  <h1 id="title">MeetBrief</h1>
+  <button id="settingsBtn" aria-label="Settings">&#9881; Settings</button>
+</header>
+
+<main>
+  <!-- HOME -->
+  <section id="v-home">
+    <div class="card">
+      <button class="btn block" id="newBtn">+ New client meeting</button>
+      <p class="muted" style="margin:10px 0 0" id="homeNote">Audio is never saved: speech becomes text live, and only text is kept.</p>
+    </div>
+    <div class="card" id="setupHint">
+      <h2>First step</h2>
+      <p class="muted">Add your Claude API key in Settings so the app can write summaries.</p>
+    </div>
+    <div class="card">
+      <h2>Meetings</h2>
+      <div id="list"></div>
+    </div>
+  </section>
+
+  <!-- NEW -->
+  <section id="v-new" class="hidden">
+    <div class="card">
+      <h2>New meeting</h2>
+      <label>Client or company (optional)</label>
+      <input id="n-client" placeholder="e.g. Bakery Dupont">
+      <label>Project</label>
+      <input id="n-project" placeholder="e.g. Showcase website">
+      <label>Meeting template</label>
+      <select id="n-template"></select>
+      <label>Questions to cover (one per line, edit freely)</label>
+      <textarea id="n-questions" style="min-height:220px"></textarea>
+      <div class="row">
+        <div style="flex:1"><label>Spoken language</label>
+          <select id="n-lang"><option value="fr-FR">Français</option><option value="en-GB">English</option></select></div>
+        <div style="flex:1"><label>Summary language</label>
+          <select id="n-out"><option>French</option><option>English</option></select></div>
+      </div>
+      <br>
+      <button class="btn block" id="createBtn">Start</button>
+    </div>
+  </section>
+
+  <!-- MEETING -->
+  <section id="v-meet" class="hidden">
+    <div class="card consent" id="consentCard">
+      <h2>Before you start</h2>
+      <p style="margin:4px 0 8px">Tell the client, for example:</p>
+      <p id="consentLine" style="margin:0 0 10px;font-style:italic"></p>
+      <label class="check"><input type="checkbox" id="consentBox"><span>The client agreed</span></label>
+    </div>
+
+    <div class="card">
+      <div class="rec"><span class="dot" id="dot"></span><span id="recState">Not listening</span></div>
+      <div id="interim"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ok" id="micBtn" disabled>&#127908; Start listening</button>
+      </div>
+      <p class="muted" id="micNote" style="margin:8px 0 0">Keep the screen on and the app open while listening.</p>
+    </div>
+
+    <div class="card">
+      <h2>Questions</h2>
+      <div id="qList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Live notes</h2>
+      <p class="muted" style="margin-top:-4px">You can correct, type or paste here too (for example a document or email from the client).</p>
+      <textarea id="transcript" style="min-height:200px"></textarea>
+      <label>Your own notes (ideas, prices, impressions)</label>
+      <textarea id="mynotes" style="min-height:80px"></textarea>
+    </div>
+
+    <div class="card">
+      <button class="btn block" id="genBtn">&#10024; Create recap and brief</button>
+      <button class="btn sec block ghBtn" style="margin-top:8px">&#8679; Save to GitHub</button>
+      <p class="muted ghStatus" style="margin:6px 0 0"></p>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sec" id="viewResBtn">View last result</button>
+        <button class="btn bad" id="delBtn">Delete meeting</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="v-res" class="hidden">
+    <div class="tabs">
+      <button id="tabClient" class="on">For the client</button>
+      <button id="tabBrief">My brief</button>
+    </div>
+    <div class="card md" id="resBody"></div>
+    <div class="card">
+      <div class="row">
+        <button class="btn" id="shareBtn">Share</button>
+        <button class="btn sec" id="copyBtn">Copy</button>
+        <button class="btn sec" id="mailBtn">Email</button>
+      </div>
+      <button class="btn sec block" id="dlBtn" style="margin-top:8px">Download as file</button>
+      <button class="btn sec block ghBtn" style="margin-top:8px">&#8679; Save to GitHub</button>
+      <p class="muted ghStatus" style="margin:6px 0 0"></p>
+      <p class="muted" style="margin:10px 0 0">Read the recap before sending. The AI can misunderstand things.</p>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="v-set" class="hidden">
+    <div class="card">
+      <h2>Settings</h2>
+      <label>Claude API key</label>
+      <input id="s-key" type="password" placeholder="Paste your Claude API key" autocomplete="off">
+      <p class="muted">Stored only on this phone. Get one at console.anthropic.com and set a monthly spending limit there.</p>
+      <label>Model</label>
+      <input id="s-model">
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="s-autodel"><span>Delete the raw transcript after the summary is made (keep only the recap and brief)</span></label>
+      <label>Your name (used to sign the client recap)</label>
+      <input id="s-name" placeholder="e.g. Roland">
+      <br><br>
+      <button class="btn block" id="saveSet">Save</button>
+    </div>
+    <div class="card">
+      <h2>GitHub storage (optional)</h2>
+      <p class="muted">Saves each meeting as a file in a <b>private</b> repo. Leave empty to keep everything on the phone only.</p>
+      <label>GitHub username</label>
+      <input id="s-ghowner" placeholder="e.g. rdzoagbe" autocomplete="off" autocapitalize="off">
+      <label>Private repo name</label>
+      <input id="s-ghrepo" placeholder="e.g. meetbrief-data" autocomplete="off" autocapitalize="off">
+      <label>Fine-grained token (Contents: read and write, this repo only)</label>
+      <input id="s-ghtoken" type="password" placeholder="Paste your GitHub token" autocomplete="off">
+      <label class="check" style="margin-top:12px"><input type="checkbox" id="s-ghtrans"><span>Include the raw transcript in the GitHub file</span></label>
+      <label class="check"><input type="checkbox" id="s-ghauto"><span>Save to GitHub automatically after each recap</span></label>
+      <button class="btn sec block" id="ghTest" style="margin-top:8px">Save and test connection</button>
+    </div>
+    <div class="card">
+      <h2>Privacy</h2>
+      <p class="muted">Speech recognition uses your phone's Chrome speech service. Summaries are made by sending the text to the Claude API. If GitHub storage is set, meetings are copied to your private repo. No audio file is ever created.</p>
+      <button class="btn bad block" id="wipeBtn">Delete all meetings</button>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ---------- storage ---------- */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast('Storage full or blocked'); } }
+};
+let settings = Object.assign({key:'', model:'claude-sonnet-5-5', autodel:true, name:'',
+  ghOwner:'rdzoagbe', ghRepo:'meetbrief-data', ghToken:'', ghTrans:true, ghAuto:true}, LS.get('mb_settings', {}));
+let meetings = LS.get('mb_meetings', []);
+const save = () => LS.set('mb_meetings', meetings);
+
+/* ---------- templates ---------- */
+const TEMPLATES = {
+  website: {name:'Website project', q:[
+    'What does your business do, in a few words?',
+    'What is the main goal of the website (sell, get calls, show work, bookings)?',
+    'Who are your customers or visitors?',
+    'Which pages do you need (home, about, services, contact, blog...)?',
+    'Do you need special features (booking, online shop, payment, forms, multi-language)?',
+    'Do you have a logo, colors, photos and texts ready?',
+    'Show me 2 or 3 websites you like. What do you like about them?',
+    'Do you already have a domain name and hosting?',
+    'Who will update the site after launch?',
+    'What is your budget range?',
+    'What is your deadline?',
+    'Who makes the final decision?'
+  ]},
+  app: {name:'App project', q:[
+    'What problem should the app solve?',
+    'Who will use it (customers, staff, both)?',
+    'What are the 3 most important things a user must be able to do?',
+    'Phone app, web app, or both?',
+    'Do users need accounts and logins?',
+    'Payments, notifications, maps, or other integrations?',
+    'Do you have similar apps you like or dislike?',
+    'Do you have a logo and brand colors?',
+    'Who will manage the content or data?',
+    'What is your budget range?',
+    'What is your deadline or launch date?',
+    'Who makes the final decision?'
+  ]},
+  generic: {name:'General meeting', q:[
+    'Purpose of the meeting',
+    'Decisions taken',
+    'Who does what, and by when',
+    'Open questions'
+  ]}
+};
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+const views = ['home','new','meet','res','set'];
+let current = null, resultTab = 'client';
+function show(v, title){
+  views.forEach(x => $('v-'+x).classList.toggle('hidden', x !== v));
+  $('backBtn').classList.toggle('hidden', v === 'home');
+  $('settingsBtn').classList.toggle('hidden', v !== 'home');
+  $('title').textContent = title || 'MeetBrief';
+  window.scrollTo(0,0);
+}
+function toast(msg){
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(), 2600);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function fmtDate(t){ return new Date(t).toLocaleString(undefined,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}); }
+function md(src){
+  const lines = esc(src||'').split('\n'); let html = '', list = null;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/(^|\s)\*(\S.*?)\*(?=\s|$)/g,'$1<i>$2</i>');
+  const close = () => { if(list){ html += '</'+list+'>'; list = null; } };
+  for(const raw of lines){
+    const l = raw.trim(); let m;
+    if(!l){ close(); continue; }
+    if((m = l.match(/^(#{1,3})\s+(.*)/))){ close(); html += `<h${m[1].length}>${inline(m[2])}</h${m[1].length}>`; continue; }
+    if((m = l.match(/^[-*•]\s+(?:\[( |x)\]\s+)?(.*)/i))){ if(list!=='ul'){ close(); html+='<ul>'; list='ul'; } html += '<li>'+(m[1]!==undefined?(m[1].toLowerCase()==='x'?'☑ ':'☐ '):'')+inline(m[2])+'</li>'; continue; }
+    if((m = l.match(/^\d+[.)]\s+(.*)/))){ if(list!=='ol'){ close(); html+='<ol>'; list='ol'; } html += '<li>'+inline(m[1])+'</li>'; continue; }
+    close(); html += '<p>'+inline(l)+'</p>';
+  }
+  close(); return html;
+}
+const plain = s => (s||'').replace(/^#{1,3}\s+/gm,'').replace(/\*\*(.+?)\*\*/g,'$1').replace(/^\s*[-*]\s+\[ \]\s+/gm,'☐ ').replace(/^\s*[-*]\s+/gm,'• ');
+
+/* ---------- home ---------- */
+function renderHome(){
+  $('setupHint').classList.toggle('hidden', !!settings.key);
+  $('homeNote').textContent = 'Audio is never saved: speech becomes text live, and only text is kept. ' +
+    (ghOn() ? 'Meetings are kept on this phone and in your private GitHub repo.' : 'Everything stays on this phone.');
+  const list = $('list');
+  if(!meetings.length){ list.innerHTML = '<p class="muted">No meetings yet.</p>'; return; }
+  list.innerHTML = meetings.slice().sort((a,b)=>b.created-a.created).map(m =>
+    `<div class="item" data-id="${m.id}"><div><b>${esc(m.project||'Untitled project')}</b><span class="muted">${esc(m.client||'')} ${m.client?'· ':''}${fmtDate(m.created)}</span></div>
+     <span class="pill ${m.result?'done':''}">${m.result?'Recap ready':'In progress'}</span></div>`).join('');
+  list.querySelectorAll('.item').forEach(el => el.onclick = () => openMeeting(el.dataset.id));
+}
+
+/* ---------- new ---------- */
+$('n-template').innerHTML = Object.entries(TEMPLATES).map(([k,t])=>`<option value="${k}">${t.name}</option>`).join('');
+$('n-template').onchange = () => { $('n-questions').value = TEMPLATES[$('n-template').value].q.join('\n'); };
+$('newBtn').onclick = () => {
+  $('n-client').value=''; $('n-project').value=''; $('n-template').value='website';
+  $('n-template').onchange(); show('new','New meeting');
+};
+$('n-lang').onchange = () => { $('n-out').value = $('n-lang').value.startsWith('fr') ? 'French' : 'English'; };
+$('createBtn').onclick = () => {
+  const m = {
+    id: Date.now().toString(36), created: Date.now(),
+    client: $('n-client').value.trim(), project: $('n-project').value.trim(),
+    lang: $('n-lang').value, outLang: $('n-out').value,
+    questions: $('n-questions').value.split('\n').map(s=>s.trim()).filter(Boolean).map(q=>({q, done:false})),
+    transcript: '', notes: '', consent: false, result: null
+  };
+  meetings.push(m); save(); openMeeting(m.id);
+};
+
+/* ---------- meeting ---------- */
+function openMeeting(id){
+  current = meetings.find(m => m.id === id); if(!current) return;
+  if(current.result && !current.transcript && current.transcriptDeleted){ openResult(); return; }
+  const keep = ghOn();
+  $('consentLine').textContent = current.lang.startsWith('fr')
+    ? '« J’utilise un assistant de prise de notes pour ne rien oublier. Aucun enregistrement audio n’est gardé.' +
+      (keep ? ' Je garde les notes écrites pour notre projet, et' : ' Et') + ' je vous enverrai le compte rendu. Ça vous va ? »'
+    : '"I use a note-taking assistant so I don’t miss anything. No audio is kept.' +
+      (keep ? ' I keep the written notes for our project, and' : ' And') + ' I’ll send you the recap. Is that OK with you?"';
+  $('consentBox').checked = current.consent;
+  $('consentCard').classList.toggle('hidden', current.consent);
+  $('micBtn').disabled = !current.consent || !SR;
+  $('transcript').value = current.transcript;
+  $('mynotes').value = current.notes || '';
+  $('viewResBtn').classList.toggle('hidden', !current.result);
+  renderGh();
+  renderQs();
+  show('meet', current.project || 'Meeting');
+}
+function renderQs(){
+  $('qList').innerHTML = current.questions.length ? current.questions.map((x,i)=>
+    `<label class="check ${x.done?'done':''}"><input type="checkbox" data-i="${i}" ${x.done?'checked':''}><span>${esc(x.q)}</span></label>`).join('')
+    : '<p class="muted">No questions.</p>';
+  $('qList').querySelectorAll('input').forEach(cb => cb.onchange = () => {
+    current.questions[cb.dataset.i].done = cb.checked; save(); renderQs();
+  });
+}
+$('consentBox').onchange = () => {
+  current.consent = $('consentBox').checked; save();
+  $('micBtn').disabled = !current.consent || !SR;
+  if(current.consent) $('consentCard').classList.add('hidden');
+};
+$('transcript').oninput = () => { current.transcript = $('transcript').value; save(); };
+$('mynotes').oninput = () => { current.notes = $('mynotes').value; save(); };
+$('delBtn').onclick = async () => {
+  if(!confirm('Delete this meeting from this phone?')) return;
+  stopListening();
+  if(current.ghPath && ghOn() && confirm('Also delete its copy in GitHub?')){
+    try{ await deleteFromGitHub(current); toast('Deleted from GitHub too'); }
+    catch(e){ toast('GitHub delete failed: ' + e.message); }
+  }
+  meetings = meetings.filter(m => m !== current); save(); current = null; renderHome(); show('home');
+};
+
+/* ---------- speech ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, wakeLock = null;
+if(!SR){ $('micNote').textContent = 'Live listening is not supported in this browser. Use Chrome on Android, or type and paste notes below.'; }
+function appendText(t){
+  t = t.trim(); if(!t || !current) return;
+  const ta = $('transcript');
+  current.transcript = (ta.value ? ta.value.replace(/\s+$/,'') + '\n' : '') + t.charAt(0).toUpperCase() + t.slice(1);
+  ta.value = current.transcript; ta.scrollTop = ta.scrollHeight; save();
+}
+function startListening(){
+  if(!SR || !current) return;
+  rec = new SR();
+  rec.lang = current.lang;
+  rec.continuous = false;       // restarted after each phrase: more reliable on Android
+  rec.interimResults = true;
+  rec.onresult = e => {
+    let interim = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      const r = e.results[i];
+      if(r.isFinal) appendText(r[0].transcript); else interim += r[0].transcript;
+    }
+    $('interim').textContent = interim;
+  };
+  rec.onerror = e => {
+    if(e.error === 'not-allowed' || e.error === 'service-not-allowed'){ toast('Microphone permission denied'); stopListening(); }
+  };
+  rec.onend = () => { $('interim').textContent = ''; if(listening) setTimeout(()=>{ try{ rec.start(); }catch(_){} }, 150); };
+  listening = true;
+  try{ rec.start(); }catch(_){}
+  if('wakeLock' in navigator) navigator.wakeLock.request('screen').then(w => wakeLock = w).catch(()=>{});
+  setRecUI();
+}
+function stopListening(){
+  listening = false;
+  if(rec){ try{ rec.abort(); }catch(_){} rec = null; }
+  if(wakeLock){ wakeLock.release().catch(()=>{}); wakeLock = null; }
+  setRecUI();
+}
+function setRecUI(){
+  $('dot').classList.toggle('on', listening);
+  $('recState').textContent = listening ? 'Listening… (audio is not saved)' : 'Not listening';
+  $('micBtn').innerHTML = listening ? '&#9208; Pause' : '&#127908; Start listening';
+  $('micBtn').className = 'btn ' + (listening ? 'bad' : 'ok');
+}
+$('micBtn').onclick = () => listening ? stopListening() : startListening();
+document.addEventListener('visibilitychange', () => {
+  if(document.visibilityState === 'visible' && listening && 'wakeLock' in navigator)
+    navigator.wakeLock.request('screen').then(w => wakeLock = w).catch(()=>{});
+});
+
+/* ---------- AI ---------- */
+function buildPrompt(m){
+  const asked = m.questions.map(x => '- ' + x.q).join('\n') || '(none)';
+  return `You help a freelance web and app developer after a client discovery meeting.
+
+Meeting info:
+- Client: ${m.client || 'not given'}
+- Project: ${m.project || 'not given'}
+- Output language: ${m.outLang}
+- Developer's name for signing: ${settings.name || '(leave unsigned)'}
+
+Questions the developer planned to cover:
+${asked}
+
+Live transcript (speech-to-text, may contain recognition errors; speakers are not labelled):
+"""
+${m.transcript || '(empty)'}
+"""
+
+Developer's private notes:
+"""
+${m.notes || '(none)'}
+"""
+
+Write two documents in ${m.outLang}, in Markdown.
+
+1. client_recap: a short, warm, professional recap the developer will send to the client. Sections: Summary of your project; What you told us you need; Proposed options (2 or 3 realistic options with a one-line pro and con each); Next steps; Points to confirm. Do not include the developer's private notes or internal opinions. Do not mention prices unless the client discussed them. End with a short sign-off.
+
+2. internal_brief: the developer's working brief. Sections: Project overview; Goals; Pages and features (bullets); Design and style; Content and assets to collect from the client; Technical notes (domain, hosting, integrations); Recommended approach (best option and why, plus alternatives); Budget and deadline (exactly as stated, or "not discussed"); Unanswered questions (planned questions with no clear answer); To-do checklist (use "- [ ] " items, in order).
+
+Rules: use only what was said or written. Never invent facts. If something is unclear, put it under points to confirm or unanswered questions. Fix obvious speech recognition errors only when the meaning is clear. Do not copy phone numbers, addresses or other personal details into either document.
+
+Reply with JSON only, no code fences: {"title": "short project title", "client_recap": "...", "internal_brief": "..."}`;
+}
+function parseJSON(text){
+  let t = text.trim().replace(/^```(?:json)?/i,'').replace(/```$/,'').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if(a >= 0 && b > a) t = t.slice(a, b + 1);
+  return JSON.parse(t);
+}
+$('genBtn').onclick = async () => {
+  if(!settings.key){ toast('Add your API key in Settings first'); return; }
+  current.transcript = $('transcript').value; current.notes = $('mynotes').value; save();
+  if(!current.transcript.trim() && !current.notes.trim()){ toast('Nothing to summarize yet'); return; }
+  stopListening();
+  const btn = $('genBtn'); btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Writing…';
+  try{
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': settings.key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({ model: settings.model, max_tokens: 6000, messages: [{ role: 'user', content: buildPrompt(current) }] })
+    });
+    const data = await res.json();
+    if(!res.ok) throw new Error((data.error && data.error.message) || ('HTTP ' + res.status));
+    const text = (data.content || []).filter(c => c.type === 'text').map(c => c.text).join('');
+    let out;
+    try{ out = parseJSON(text); }catch(_){ out = { title: current.project, client_recap: text, internal_brief: text }; }
+    current.result = { title: out.title || current.project, client_recap: out.client_recap || '', internal_brief: out.internal_brief || '', at: Date.now() };
+    if(!current.project && out.title) current.project = out.title;
+    save();
+    let synced = false;
+    if(ghOn() && settings.ghAuto){
+      btn.innerHTML = '<span class="spin"></span> Saving to GitHub…';
+      try{ await saveToGitHub(current); synced = true; toast('Saved to GitHub'); }
+      catch(e){ toast('GitHub save failed: ' + e.message + '. Transcript kept on phone.'); }
+    }
+    // Only drop the local transcript if it is safely in GitHub, or GitHub is not used.
+    if(settings.autodel && (!ghOn() || synced)){ current.transcript = ''; current.transcriptDeleted = true; }
+    save(); resultTab = 'client'; openResult();
+  }catch(err){
+    toast('Error: ' + err.message);
+  }finally{
+    btn.disabled = false; btn.innerHTML = '&#10024; Create recap and brief';
+  }
+};
+
+/* ---------- GitHub storage ---------- */
+function ghOn(){ return !!(settings.ghOwner && settings.ghRepo && settings.ghToken); }
+async function ghReq(path, opts = {}){
+  const url = 'https://api.github.com/repos/' + encodeURIComponent(settings.ghOwner) + '/' + encodeURIComponent(settings.ghRepo) + path;
+  const res = await fetch(url, Object.assign({}, opts, { headers: {
+    'Accept': 'application/vnd.github+json',
+    'Authorization': 'Bearer ' + settings.ghToken,
+    'X-GitHub-Api-Version': '2022-11-28',
+    ...(opts.body ? { 'Content-Type': 'application/json' } : {})
+  }}));
+  const data = res.status === 204 ? {} : await res.json().catch(() => ({}));
+  if(!res.ok){ const e = new Error(data.message || ('HTTP ' + res.status)); e.status = res.status; throw e; }
+  return data;
+}
+async function checkRepoPrivate(){
+  const r = await ghReq('');
+  if(!r.private) throw new Error('this repo is PUBLIC. Make it private first');
+  return r;
+}
+function b64(str){
+  const bytes = new TextEncoder().encode(str); let bin = '';
+  for(let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+function slug(s){
+  return (s || 'meeting').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'meeting';
+}
+function meetingFile(m){
+  const d = new Date(m.created);
+  const done = m.questions.filter(x => x.done).length;
+  let s = `# ${m.result?.title || m.project || 'Meeting'}\n\n`;
+  s += `- Date: ${d.toLocaleString()}\n- Client: ${m.client || '-'}\n- Project: ${m.project || '-'}\n`;
+  s += `- Client agreed to note taker: ${m.consent ? 'yes' : 'no'}\n- Questions covered: ${done}/${m.questions.length}\n\n`;
+  s += `## Questions\n${m.questions.map(x => `- [${x.done ? 'x' : ' '}] ${x.q}`).join('\n') || '-'}\n\n`;
+  if(m.result){
+    s += `## Client recap\n\n${m.result.client_recap}\n\n## Internal brief\n\n${m.result.internal_brief}\n\n`;
+  }
+  s += `## My notes\n\n${m.notes || '-'}\n\n`;
+  if(settings.ghTrans && m.transcript) s += `## Transcript\n\n${m.transcript}\n`;
+  return s;
+}
+async function saveToGitHub(m){
+  if(!ghOn()) throw new Error('GitHub not set up in Settings');
+  await checkRepoPrivate();
+  const path = m.ghPath || `meetings/${new Date(m.created).toISOString().slice(0,10)}-${slug(m.project)}-${m.id}.md`;
+  let sha;
+  try{ sha = (await ghReq('/contents/' + path)).sha; }catch(e){ if(e.status !== 404) throw e; }
+  await ghReq('/contents/' + path, { method: 'PUT', body: JSON.stringify({
+    message: (sha ? 'Update ' : 'Add ') + 'meeting: ' + (m.result?.title || m.project || m.id),
+    content: b64(meetingFile(m)), ...(sha ? { sha } : {})
+  })});
+  m.ghPath = path; m.ghSaved = Date.now(); save(); renderGh();
+}
+async function deleteFromGitHub(m){
+  let sha;
+  try{ sha = (await ghReq('/contents/' + m.ghPath)).sha; }catch(e){ if(e.status === 404) return; throw e; }
+  await ghReq('/contents/' + m.ghPath, { method: 'DELETE', body: JSON.stringify({ message: 'Delete meeting ' + m.id, sha }) });
+}
+function renderGh(){
+  document.querySelectorAll('.ghBtn').forEach(b => b.classList.toggle('hidden', !ghOn()));
+  document.querySelectorAll('.ghStatus').forEach(p => {
+    p.textContent = (ghOn() && current && current.ghSaved) ? 'Saved to GitHub ' + fmtDate(current.ghSaved) : '';
+  });
+}
+document.querySelectorAll('.ghBtn').forEach(b => b.onclick = async () => {
+  if(!current) return;
+  if($('v-meet').classList.contains('hidden') === false){ current.transcript = $('transcript').value; current.notes = $('mynotes').value; }
+  const label = b.innerHTML; b.disabled = true; b.innerHTML = '<span class="spin" style="border-color:#2f7de166;border-top-color:#2f7de1"></span> Saving…';
+  try{ await saveToGitHub(current); toast('Saved to GitHub'); }
+  catch(e){ toast('GitHub save failed: ' + e.message); }
+  finally{ b.disabled = false; b.innerHTML = label; }
+});
+
+/* ---------- result ---------- */
+function openResult(){ renderResult(); renderGh(); show('res', current.result.title || 'Result'); }
+function resText(){ return resultTab === 'client' ? current.result.client_recap : current.result.internal_brief; }
+function renderResult(){
+  $('tabClient').classList.toggle('on', resultTab === 'client');
+  $('tabBrief').classList.toggle('on', resultTab === 'brief');
+  $('resBody').innerHTML = md(resText());
+  $('mailBtn').classList.toggle('hidden', resultTab !== 'client');
+}
+$('tabClient').onclick = () => { resultTab = 'client'; renderResult(); };
+$('tabBrief').onclick = () => { resultTab = 'brief'; renderResult(); };
+$('viewResBtn').onclick = openResult;
+$('copyBtn').onclick = () => navigator.clipboard.writeText(plain(resText())).then(()=>toast('Copied'), ()=>toast('Copy failed'));
+$('shareBtn').onclick = () => {
+  const text = plain(resText());
+  if(navigator.share) navigator.share({ title: current.result.title, text }).catch(()=>{});
+  else navigator.clipboard.writeText(text).then(()=>toast('Copied (sharing not available)'));
+};
+$('mailBtn').onclick = () => {
+  const subj = (current.outLang === 'French' ? 'Compte rendu : ' : 'Meeting recap: ') + (current.result.title || current.project || '');
+  location.href = 'mailto:?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent(plain(resText()));
+};
+$('dlBtn').onclick = () => {
+  const name = ((current.result.title || 'meeting') + (resultTab === 'client' ? ' recap' : ' brief')).replace(/[^\p{L}\p{N} _.-]/gu,'').trim() + '.md';
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([resText()], { type: 'text/markdown' })); a.download = name; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------- settings ---------- */
+$('settingsBtn').onclick = () => {
+  $('s-key').value = settings.key; $('s-model').value = settings.model;
+  $('s-autodel').checked = settings.autodel; $('s-name').value = settings.name;
+  $('s-ghowner').value = settings.ghOwner; $('s-ghrepo').value = settings.ghRepo; $('s-ghtoken').value = settings.ghToken;
+  $('s-ghtrans').checked = settings.ghTrans; $('s-ghauto').checked = settings.ghAuto;
+  show('set','Settings');
+};
+function readSettings(){
+  settings = {
+    key: $('s-key').value.trim(), model: $('s-model').value.trim() || 'claude-sonnet-5-5',
+    autodel: $('s-autodel').checked, name: $('s-name').value.trim(),
+    ghOwner: $('s-ghowner').value.trim(), ghRepo: $('s-ghrepo').value.trim(), ghToken: $('s-ghtoken').value.trim(),
+    ghTrans: $('s-ghtrans').checked, ghAuto: $('s-ghauto').checked
+  };
+  LS.set('mb_settings', settings);
+}
+$('saveSet').onclick = () => { readSettings(); toast('Saved'); renderHome(); show('home'); };
+$('ghTest').onclick = async () => {
+  readSettings();
+  if(!ghOn()){ toast('Fill in username, repo and token'); return; }
+  try{ const r = await checkRepoPrivate(); toast('Connected to ' + r.full_name + ' (private)'); }
+  catch(e){ toast('GitHub: ' + e.message); }
+};
+$('wipeBtn').onclick = () => {
+  if(!confirm('Delete ALL meetings on this phone?')) return;
+  meetings = []; save(); toast('All meetings deleted'); renderHome(); show('home');
+};
+
+/* ---------- nav ---------- */
+$('backBtn').onclick = () => {
+  const inRes = !$('v-res').classList.contains('hidden');
+  if(inRes && current && !current.transcriptDeleted){ openMeeting(current.id); return; }
+  stopListening(); current = null; renderHome(); show('home');
+};
+
+renderHome();
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
